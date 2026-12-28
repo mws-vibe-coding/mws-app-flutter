@@ -25,7 +25,7 @@
 Tại thư mục dự án, chạy:
 
 ```powershell
-flutter run -d chrome
+flutter run -d chrome --web-port=5000
 ```
 
 Màn hình Web vẫn chạy bình thường, nhưng API hiện chưa bật CORS (đã kiểm tra

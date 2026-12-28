@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -39,31 +41,68 @@ void main() {
 
     expect(find.text('Đăng nhập thành công'), findsOneWidget);
     expect(find.text('demo-session-code'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('demo')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Logout').last);
     await tester.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
   });
 
-  testWidgets('shows a friendly message when credentials are rejected', (
-    tester,
-  ) async {
+  testWidgets(
+    'opens Home with the entered username when the backend rejects login',
+    (tester) async {
+      final authService = AuthService(
+        client: MockClient(
+          (_) async => http.Response('<html>invalid credentials</html>', 403),
+        ),
+      );
+      await tester.pumpWidget(MyApp(authService: authService));
+
+      await tester.enterText(find.byType(TextFormField).first, 'alice');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Đăng nhập giả lập thành công'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('alice')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'opens Home with a simulated session when the server is offline',
+    (tester) async {
+      final authService = AuthService(
+        client: MockClient(
+          (_) async => throw http.ClientException('Connection refused'),
+        ),
+      );
+      await tester.pumpWidget(MyApp(authService: authService));
+
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Đăng nhập giả lập thành công'), findsOneWidget);
+      expect(find.text(AuthService.debugSimulatedSessionCode), findsOneWidget);
+      expect(
+        find.text('Đây là phiên đăng nhập giả lập, chỉ dùng trong debug mode.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  test('uses the debug offline session after a request timeout', () async {
     final authService = AuthService(
-      client: MockClient(
-        (_) async => http.Response('<html>invalid credentials</html>', 403),
-      ),
+      client: MockClient((_) async => throw TimeoutException('Timed out')),
     );
-    await tester.pumpWidget(MyApp(authService: authService));
+    addTearDown(authService.close);
 
-    await tester.tap(find.text('Sign in'));
-    await tester.pumpAndSettle();
+    final sessionCode = await authService.signIn('demo', 'demo');
 
-    expect(
-      find.text(
-        'Username hoặc Password không đúng. Hãy thử tài khoản demo/demo.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Sign in'), findsOneWidget);
+    expect(sessionCode, AuthService.debugSimulatedSessionCode);
   });
 }

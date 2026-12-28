@@ -17,6 +17,7 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   String? _sessionCode;
+  String? _username;
 
   @override
   void dispose() {
@@ -55,11 +56,22 @@ class _MyAppState extends State<MyApp> {
       home: _sessionCode == null
           ? LoginPage(
               authService: widget.authService,
-              onLoginSuccess: (code) => setState(() => _sessionCode = code),
+              onLoginSuccess: (code, username) {
+                setState(() {
+                  _sessionCode = code;
+                  _username = username;
+                });
+              },
             )
           : HomePage(
               sessionCode: _sessionCode!,
-              onLogout: () => setState(() => _sessionCode = null),
+              username: _username!,
+              onLogout: () {
+                setState(() {
+                  _sessionCode = null;
+                  _username = null;
+                });
+              },
             ),
     );
   }
@@ -73,7 +85,7 @@ class LoginPage extends StatefulWidget {
   });
 
   final AuthService authService;
-  final ValueChanged<String> onLoginSuccess;
+  final void Function(String sessionCode, String username) onLoginSuccess;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -104,12 +116,13 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
+      final username = _usernameController.text.trim();
       final code = await widget.authService.signIn(
-        _usernameController.text.trim(),
+        username,
         _passwordController.text,
       );
       if (mounted) {
-        widget.onLoginSuccess(code);
+        widget.onLoginSuccess(code, username);
       }
     } on AuthException catch (error) {
       if (mounted) {
@@ -289,18 +302,40 @@ class HomePage extends StatelessWidget {
   const HomePage({
     super.key,
     required this.sessionCode,
+    required this.username,
     required this.onLogout,
   });
 
   final String sessionCode;
+  final String username;
   final VoidCallback onLogout;
 
   @override
   Widget build(BuildContext context) {
+    final isSimulatedSession =
+        sessionCode == AuthService.debugSimulatedSessionCode;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Home'),
         actions: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 140),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.person_outline, size: 18),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    username,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
           TextButton.icon(
             onPressed: onLogout,
             icon: const Icon(Icons.logout),
@@ -337,11 +372,22 @@ class HomePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Đăng nhập thành công',
+                      isSimulatedSession
+                          ? 'Đăng nhập giả lập thành công'
+                          : 'Đăng nhập thành công',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
+                    if (isSimulatedSession) ...[
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Đây là phiên đăng nhập giả lập, chỉ dùng trong '
+                        'debug mode.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Color(0xFF667085)),
+                      ),
+                    ],
                     const SizedBox(height: 28),
                     const Align(
                       alignment: Alignment.centerLeft,
