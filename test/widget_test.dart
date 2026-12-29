@@ -9,47 +9,59 @@ import 'package:mws_app/auth_service.dart';
 import 'package:mws_app/main.dart';
 
 void main() {
-  testWidgets('signs in with demo credentials, shows API code, and logs out', (
-    tester,
-  ) async {
-    final client = MockClient((request) async {
-      expect(request.method, 'POST');
-      expect(request.url.toString(), 'https://xmyworkspace.com/direct/session');
-      expect(request.bodyFields, {'_username': 'demo', '_password': 'demo'});
-      return http.Response('demo-session-code', 201);
-    });
-    final authService = AuthService(client: client);
-    await tester.pumpWidget(MyApp(authService: authService));
+  testWidgets(
+    'signs in, shows mock departments and tools, and logs out from the user menu',
+    (tester) async {
+      final client = MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(
+          request.url.toString(),
+          'https://xmyworkspace.com/direct/session',
+        );
+        expect(request.bodyFields, {'_username': 'demo', '_password': 'demo'});
+        return http.Response('demo-session-code', 201);
+      });
+      final authService = AuthService(client: client);
+      await tester.pumpWidget(MyApp(authService: authService));
 
-    expect(
-      tester
-          .widget<TextFormField>(find.byType(TextFormField).first)
-          .controller
-          ?.text,
-      'demo',
-    );
-    expect(
-      tester
-          .widget<TextFormField>(find.byType(TextFormField).last)
-          .controller
-          ?.text,
-      'demo',
-    );
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).first)
+            .controller
+            ?.text,
+        'demo',
+      );
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).last)
+            .controller
+            ?.text,
+        'demo',
+      );
 
-    await tester.tap(find.text('Sign in'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Đăng nhập thành công'), findsOneWidget);
-    expect(find.text('demo-session-code'), findsOneWidget);
-    expect(
-      find.descendant(of: find.byType(AppBar), matching: find.text('demo')),
-      findsOneWidget,
-    );
+      expect(find.text('Danh sách Phòng ban'), findsOneWidget);
+      expect(find.text('Phòng Công nghệ thông tin'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('demo')),
+        findsOneWidget,
+      );
 
-    await tester.tap(find.text('Logout').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Sign in'), findsOneWidget);
-  });
+      await tester.tap(find.text('Phòng Công nghệ thông tin'));
+      await tester.pumpAndSettle();
+      expect(find.text('Quản lý thiết bị'), findsOneWidget);
+      expect(find.text('Hỗ trợ kỹ thuật'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Tài khoản demo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Logout'), findsOneWidget);
+      await tester.tap(find.text('Logout'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sign in'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'opens Home with the entered username when the backend rejects login',
@@ -65,7 +77,8 @@ void main() {
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Đăng nhập giả lập thành công'), findsOneWidget);
+      expect(find.text('Danh sách Phòng ban'), findsOneWidget);
+      expect(find.text('Dữ liệu hiển thị là dữ liệu giả lập.'), findsOneWidget);
       expect(
         find.descendant(of: find.byType(AppBar), matching: find.text('alice')),
         findsOneWidget,
@@ -86,12 +99,8 @@ void main() {
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Đăng nhập giả lập thành công'), findsOneWidget);
-      expect(find.text(AuthService.debugSimulatedSessionCode), findsOneWidget);
-      expect(
-        find.text('Đây là phiên đăng nhập giả lập, chỉ dùng trong debug mode.'),
-        findsOneWidget,
-      );
+      expect(find.text('Danh sách Phòng ban'), findsOneWidget);
+      expect(find.text('Dữ liệu hiển thị là dữ liệu giả lập.'), findsOneWidget);
     },
   );
 

@@ -319,119 +319,200 @@ class HomePage extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Home'),
         actions: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 140),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.person_outline, size: 18),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    username,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          TextButton.icon(
-            onPressed: onLogout,
-            icon: const Icon(Icons.logout),
-            label: const Text('Logout'),
-          ),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Card(
-              elevation: 0,
-              color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-                side: const BorderSide(color: Color(0xFFE7ECF3)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+          PopupMenuButton<String>(
+            tooltip: 'Tài khoản $username',
+            onSelected: (value) {
+              if (value == 'logout') {
+                onLogout();
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem<String>(enabled: false, child: Text(username)),
+              const PopupMenuDivider(),
+              const PopupMenuItem<String>(
+                value: 'logout',
+                child: Row(
                   children: [
-                    const CircleAvatar(
-                      radius: 34,
-                      backgroundColor: Color(0xFFE7F6EC),
-                      child: Icon(
-                        Icons.check_rounded,
-                        color: Color(0xFF16803C),
-                        size: 38,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      isSimulatedSession
-                          ? 'Đăng nhập giả lập thành công'
-                          : 'Đăng nhập thành công',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    if (isSimulatedSession) ...[
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Đây là phiên đăng nhập giả lập, chỉ dùng trong '
-                        'debug mode.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFF667085)),
-                      ),
-                    ],
-                    const SizedBox(height: 28),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Mã phiên đăng nhập',
-                        style: TextStyle(
-                          color: Color(0xFF667085),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF4F7FB),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: SelectableText(
-                        sessionCode,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: OutlinedButton.icon(
-                        onPressed: onLogout,
-                        icon: const Icon(Icons.logout),
-                        label: const Text('Logout'),
-                      ),
-                    ),
+                    Icon(Icons.logout),
+                    SizedBox(width: 12),
+                    Text('Logout'),
                   ],
                 ),
               ),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.account_circle_outlined),
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 120),
+                    child: Text(
+                      username,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+        children: [
+          Text(
+            'Danh sách Phòng ban',
+            style: Theme.of(
+              context,
+            ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Mở một phòng ban để xem các công cụ.',
+            style: TextStyle(color: Color(0xFF667085)),
+          ),
+          if (isSimulatedSession) ...[
+            const SizedBox(height: 16),
+            const Text(
+              'Dữ liệu hiển thị là dữ liệu giả lập.',
+              style: TextStyle(color: Color(0xFF667085)),
+            ),
+          ],
+          const SizedBox(height: 20),
+          for (final department in _departments) ...[
+            Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              elevation: 0,
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: Color(0xFFE7ECF3)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ExpansionTile(
+                leading: CircleAvatar(
+                  backgroundColor: const Color(0xFFEAF1FF),
+                  child: Icon(department.icon, color: const Color(0xFF2563EB)),
+                ),
+                title: Text(
+                  department.name,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text('${department.tools.length} công cụ'),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                children: [
+                  for (final tool in department.tools)
+                    ListTile(
+                      leading: Icon(tool.icon, color: const Color(0xFF667085)),
+                      title: Text(tool.name),
+                      subtitle: Text(tool.description),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 }
+
+class _Department {
+  const _Department({
+    required this.name,
+    required this.icon,
+    required this.tools,
+  });
+
+  final String name;
+  final IconData icon;
+  final List<_Tool> tools;
+}
+
+class _Tool {
+  const _Tool({
+    required this.name,
+    required this.description,
+    required this.icon,
+  });
+
+  final String name;
+  final String description;
+  final IconData icon;
+}
+
+const _departments = [
+  _Department(
+    name: 'Phòng Công nghệ thông tin',
+    icon: Icons.computer_outlined,
+    tools: [
+      _Tool(
+        name: 'Quản lý thiết bị',
+        description: 'Theo dõi thiết bị và tài sản công nghệ.',
+        icon: Icons.devices_outlined,
+      ),
+      _Tool(
+        name: 'Hỗ trợ kỹ thuật',
+        description: 'Tiếp nhận và theo dõi yêu cầu hỗ trợ.',
+        icon: Icons.support_agent_outlined,
+      ),
+      _Tool(
+        name: 'Tài khoản hệ thống',
+        description: 'Danh sách tài khoản và quyền truy cập.',
+        icon: Icons.manage_accounts_outlined,
+      ),
+    ],
+  ),
+  _Department(
+    name: 'Phòng Nhân sự',
+    icon: Icons.groups_outlined,
+    tools: [
+      _Tool(
+        name: 'Danh sách nhân viên',
+        description: 'Thông tin nhân sự trong công ty.',
+        icon: Icons.badge_outlined,
+      ),
+      _Tool(
+        name: 'Nghỉ phép và chấm công',
+        description: 'Theo dõi ngày phép và giờ làm việc.',
+        icon: Icons.event_available_outlined,
+      ),
+    ],
+  ),
+  _Department(
+    name: 'Phòng Tài chính - Kế toán',
+    icon: Icons.account_balance_outlined,
+    tools: [
+      _Tool(
+        name: 'Theo dõi ngân sách',
+        description: 'Tổng hợp ngân sách theo phòng ban.',
+        icon: Icons.pie_chart_outline,
+      ),
+      _Tool(
+        name: 'Báo cáo chi phí',
+        description: 'Xem các khoản chi phí và báo cáo.',
+        icon: Icons.receipt_long_outlined,
+      ),
+    ],
+  ),
+  _Department(
+    name: 'Phòng Vận hành',
+    icon: Icons.settings_outlined,
+    tools: [
+      _Tool(
+        name: 'Quản lý quy trình',
+        description: 'Tài liệu và quy trình vận hành nội bộ.',
+        icon: Icons.account_tree_outlined,
+      ),
+      _Tool(
+        name: 'Theo dõi yêu cầu',
+        description: 'Danh sách yêu cầu đang xử lý.',
+        icon: Icons.checklist_outlined,
+      ),
+    ],
+  ),
+];
