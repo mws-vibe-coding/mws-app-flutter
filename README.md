@@ -44,9 +44,25 @@ Windows không bị giới hạn CORS của trình duyệt.
 
 ## Android, iPhone và macOS
 
-- **Android:** cài Android Studio, Android SDK và tạo/chạy Android Emulator.
-  Kiểm tra thiết bị bằng `flutter devices`, sau đó chạy
-  `flutter run -d <mã-thiết-bị>`.
+- **Android:** cài Android Studio và Android SDK. Dự án dùng Java 17; nếu
+  Flutter đang chọn JDK khác, chỉ định JDK 17 (đường dẫn tùy theo máy):
+
+  ```powershell
+  flutter config --jdk-dir="C:\Program Files\Java\jdk-17"
+  flutter doctor -v
+  ```
+
+  Tải các thư viện và tạo APK release để cài trên điện thoại:
+
+  ```powershell
+  flutter pub get
+  flutter build apk --release
+  ```
+
+  APK được tạo tại
+  `build\app\outputs\flutter-apk\app-release.apk`. Có thể chép file này sang
+  điện thoại để cài đặt. Để chạy trực tiếp trên thiết bị hoặc emulator, kiểm
+  tra bằng `flutter devices`, sau đó chạy `flutter run -d <mã-thiết-bị>`.
 - **iPhone và macOS:** cần máy Mac có cài Xcode. Trên đó, dùng
   `flutter run -d ios` hoặc `flutter run -d macos`.
 - **Windows:** cần Visual Studio/Visual Studio Build Tools có workload Desktop
