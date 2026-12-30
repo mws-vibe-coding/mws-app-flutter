@@ -1,0 +1,7 @@
+# Dùng khi chạy `flutter run -d chrome` (xem run-web.cmd).
+# Chuyển tiếp API qua máy chủ dev để trình duyệt coi API là cùng origin và gửi
+# được cookie JSESSIONID. Không ảnh hưởng đến bản build release.
+server:
+  proxy:
+    - prefix: "/direct/"
+      target: "https://xmyworkspace.com/"

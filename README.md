@@ -36,15 +36,17 @@ phiên hết hạn, server vẫn trả HTTP 200 với danh sách rỗng nhưng c
 Tại thư mục dự án, chạy:
 
 ```powershell
-flutter run -d chrome --web-port=5000 --dart-define=BASE_URL=https://xmyworkspace.com
+flutter run -d chrome --web-port=5000 --dart-define=BASE_URL=http://localhost:5000
 ```
 
-Để đăng nhập được trên Web, máy chủ API cần cho phép CORS cho địa chỉ ứng dụng.
+Hoặc chạy `run-web.cmd`. `BASE_URL` phải trùng địa chỉ của ứng dụng: máy chủ dev
+của Flutter đọc `web_dev_config.yaml` và chuyển tiếp `/direct/` đến
+`https://xmyworkspace.com`, nhờ đó trình duyệt gửi được cookie phiên. Muốn dùng
+backend khác thì sửa `target` trong file này.
 
-**Giới hạn:** bản Web chỉ tải được danh sách site khi chạy cùng origin với
-`BASE_URL`. Khi chạy ở `localhost`, trình duyệt không gửi cookie phiên và máy chủ
-hiện chưa trả `Access-Control-Allow-Credentials: true`, nên ứng dụng hiển thị
-thông báo lỗi. Hãy dùng Windows, Android hoặc iOS để kiểm tra chức năng này.
+**Giới hạn:** proxy chỉ có khi chạy `flutter run`. Bản Web release phải được đặt
+cùng origin với API (ví dụ qua reverse proxy), nếu không màn hình danh sách site
+sẽ báo lỗi.
 
 ## Kiểm tra chức năng đăng nhập
 
@@ -76,6 +78,13 @@ flutter test
 flutter analyze
 ```
 
+Kiểm thử luồng đăng nhập `demo` trên máy chủ thật và so sánh với dữ liệu Postman
+trong `test\fixtures\demo_sites.json` (mặc định bỏ qua vì cần Internet):
+
+```powershell
+flutter test test/demo_login_test.dart --dart-define=LIVE_TEST=true
+```
+
 ## Cấu trúc chính
 
 - `lib\main.dart`: giao diện Login/Home và điều hướng sau đăng nhập.
@@ -85,3 +94,4 @@ flutter analyze
 - `lib\site.dart`: model và parser kiểm tra cấu trúc JSON của site.
 - `test\widget_test.dart`: kiểm tra đăng nhập, danh sách site và Logout.
 - `test\site_service_test.dart`: kiểm tra parser, cookie và lỗi tải site.
+- `test\demo_login_test.dart`: luồng đăng nhập tài khoản demo và danh sách site.
