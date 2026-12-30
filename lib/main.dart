@@ -1,15 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import 'auth_service.dart';
+import 'site.dart';
+import 'site_service.dart';
 
 void main() {
-  runApp(MyApp(authService: AuthService()));
+  final client = http.Client();
+  runApp(
+    MyApp(
+      authService: AuthService(client: client),
+      siteService: SiteService(client: client),
+    ),
+  );
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key, required this.authService});
+  const MyApp({
+    super.key,
+    required this.authService,
+    required this.siteService,
+  });
 
   final AuthService authService;
+  final SiteService siteService;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -64,6 +78,7 @@ class _MyAppState extends State<MyApp> {
               },
             )
           : HomePage(
+              siteService: widget.siteService,
               sessionCode: _sessionCode!,
               username: _username!,
               onLogout: () {
@@ -289,17 +304,62 @@ class _LoginPageState extends State<LoginPage> {
   }
 }
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
+    required this.siteService,
     required this.sessionCode,
     required this.username,
     required this.onLogout,
   });
 
+  final SiteService siteService;
   final String sessionCode;
   final String username;
   final VoidCallback onLogout;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  /// `null` khi chưa tải được danh sách.
+  List<Site>? _sites;
+  SiteException? _error;
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSites();
+  }
+
+  Future<void> _loadSites() async {
+    if (_isLoading) {
+      return;
+    }
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    List<Site>? sites;
+    SiteException? failure;
+    try {
+      sites = await widget.siteService.fetchJoinedSites(widget.sessionCode);
+    } on SiteException catch (error) {
+      failure = error;
+    }
+
+    // Bỏ kết quả nếu người dùng đã đăng xuất trong lúc chờ.
+    if (mounted) {
+      setState(() {
+        _sites = sites;
+        _error = failure;
+        _isLoading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -308,14 +368,17 @@ class HomePage extends StatelessWidget {
         title: const Text('Home'),
         actions: [
           PopupMenuButton<String>(
-            tooltip: 'Tài khoản $username',
+            tooltip: 'Tài khoản ${widget.username}',
             onSelected: (value) {
               if (value == 'logout') {
-                onLogout();
+                widget.onLogout();
               }
             },
             itemBuilder: (context) => [
-              PopupMenuItem<String>(enabled: false, child: Text(username)),
+              PopupMenuItem<String>(
+                enabled: false,
+                child: Text(widget.username),
+              ),
               const PopupMenuDivider(),
               const PopupMenuItem<String>(
                 value: 'logout',
@@ -338,7 +401,7 @@ class HomePage extends StatelessWidget {
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 120),
                     child: Text(
-                      username,
+                      widget.username,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -349,151 +412,145 @@ class HomePage extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-        children: [
-          Text(
-            'Danh sách Phòng ban',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Mở một phòng ban để xem các công cụ.',
-            style: TextStyle(color: Color(0xFF667085)),
-          ),
-          const SizedBox(height: 20),
-          for (final department in _departments) ...[
-            Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              elevation: 0,
-              color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: Color(0xFFE7ECF3)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: ExpansionTile(
-                leading: CircleAvatar(
-                  backgroundColor: const Color(0xFFEAF1FF),
-                  child: Icon(department.icon, color: const Color(0xFF2563EB)),
-                ),
-                title: Text(
-                  department.name,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text('${department.tools.length} công cụ'),
-                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                children: [
-                  for (final tool in department.tools)
-                    ListTile(
-                      leading: Icon(tool.icon, color: const Color(0xFF667085)),
-                      title: Text(tool.name),
-                      subtitle: Text(tool.description),
-                    ),
-                ],
-              ),
+      body: RefreshIndicator(
+        onRefresh: _loadSites,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+          children: [
+            Text(
+              'Sites đã tham gia',
+              style: Theme.of(
+                context,
+              ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
+            const SizedBox(height: 8),
+            const Text(
+              'Mở một site để xem các công cụ.',
+              style: TextStyle(color: Color(0xFF667085)),
+            ),
+            const SizedBox(height: 20),
+            ..._buildContent(),
           ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildContent() {
+    final error = _error;
+    if (error != null) {
+      final isExpired = error is SessionExpiredException;
+      return [
+        _StatusMessage(
+          icon: Icons.error_outline,
+          message: error.message,
+          actionLabel: isExpired ? 'Đăng nhập lại' : 'Thử lại',
+          onAction: isExpired ? widget.onLogout : _loadSites,
+        ),
+      ];
+    }
+
+    final sites = _sites;
+    if (sites == null) {
+      return const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 48),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+    if (sites.isEmpty) {
+      return [
+        _StatusMessage(
+          icon: Icons.inbox_outlined,
+          message: 'Bạn chưa tham gia site nào.',
+          actionLabel: 'Tải lại',
+          onAction: _loadSites,
+        ),
+      ];
+    }
+    return [
+      for (final site in sites) _SiteCard(key: ValueKey(site.id), site: site),
+    ];
+  }
+}
+
+class _SiteCard extends StatelessWidget {
+  const _SiteCard({super.key, required this.site});
+
+  final Site site;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE7ECF3)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        leading: const CircleAvatar(
+          backgroundColor: Color(0xFFEAF1FF),
+          child: Icon(Icons.groups_outlined, color: Color(0xFF2563EB)),
+        ),
+        title: Text(
+          site.title.isEmpty ? '(Chưa có tên)' : site.title,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (site.shortDescription.trim().isNotEmpty)
+              Text(site.shortDescription.trim()),
+            Text('${site.pages.length} công cụ'),
+          ],
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        children: [
+          for (final page in site.pages)
+            ListTile(
+              leading: const Icon(
+                Icons.article_outlined,
+                color: Color(0xFF667085),
+              ),
+              title: Text(page.title.isEmpty ? '(Chưa có tên)' : page.title),
+            ),
         ],
       ),
     );
   }
 }
 
-class _Department {
-  const _Department({
-    required this.name,
+class _StatusMessage extends StatelessWidget {
+  const _StatusMessage({
     required this.icon,
-    required this.tools,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
   });
 
-  final String name;
   final IconData icon;
-  final List<_Tool> tools;
+  final String message;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 32),
+      child: Column(
+        children: [
+          Icon(icon, size: 48, color: const Color(0xFF667085)),
+          const SizedBox(height: 12),
+          Text(message, textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          OutlinedButton(onPressed: onAction, child: Text(actionLabel)),
+        ],
+      ),
+    );
+  }
 }
-
-class _Tool {
-  const _Tool({
-    required this.name,
-    required this.description,
-    required this.icon,
-  });
-
-  final String name;
-  final String description;
-  final IconData icon;
-}
-
-const _departments = [
-  _Department(
-    name: 'Phòng Công nghệ thông tin',
-    icon: Icons.computer_outlined,
-    tools: [
-      _Tool(
-        name: 'Quản lý thiết bị',
-        description: 'Theo dõi thiết bị và tài sản công nghệ.',
-        icon: Icons.devices_outlined,
-      ),
-      _Tool(
-        name: 'Hỗ trợ kỹ thuật',
-        description: 'Tiếp nhận và theo dõi yêu cầu hỗ trợ.',
-        icon: Icons.support_agent_outlined,
-      ),
-      _Tool(
-        name: 'Tài khoản hệ thống',
-        description: 'Danh sách tài khoản và quyền truy cập.',
-        icon: Icons.manage_accounts_outlined,
-      ),
-    ],
-  ),
-  _Department(
-    name: 'Phòng Nhân sự',
-    icon: Icons.groups_outlined,
-    tools: [
-      _Tool(
-        name: 'Danh sách nhân viên',
-        description: 'Thông tin nhân sự trong công ty.',
-        icon: Icons.badge_outlined,
-      ),
-      _Tool(
-        name: 'Nghỉ phép và chấm công',
-        description: 'Theo dõi ngày phép và giờ làm việc.',
-        icon: Icons.event_available_outlined,
-      ),
-    ],
-  ),
-  _Department(
-    name: 'Phòng Tài chính - Kế toán',
-    icon: Icons.account_balance_outlined,
-    tools: [
-      _Tool(
-        name: 'Theo dõi ngân sách',
-        description: 'Tổng hợp ngân sách theo phòng ban.',
-        icon: Icons.pie_chart_outline,
-      ),
-      _Tool(
-        name: 'Báo cáo chi phí',
-        description: 'Xem các khoản chi phí và báo cáo.',
-        icon: Icons.receipt_long_outlined,
-      ),
-    ],
-  ),
-  _Department(
-    name: 'Phòng Vận hành',
-    icon: Icons.settings_outlined,
-    tools: [
-      _Tool(
-        name: 'Quản lý quy trình',
-        description: 'Tài liệu và quy trình vận hành nội bộ.',
-        icon: Icons.account_tree_outlined,
-      ),
-      _Tool(
-        name: 'Theo dõi yêu cầu',
-        description: 'Danh sách yêu cầu đang xử lý.',
-        icon: Icons.checklist_outlined,
-      ),
-    ],
-  ),
-];

@@ -7,6 +7,11 @@
 Chỉ response HTTP 201 có mã phiên dài 36 ký tự mới được coi là đăng nhập thành
 công. Response HTTP 403 được hiển thị như lỗi thông tin đăng nhập.
 
+Sau khi đăng nhập, màn hình Home gọi `GET {BASE_URL}/direct/site.json` với
+header `Cookie: JSESSIONID=<mã phiên>` để hiển thị các site đã tham gia. Khi
+phiên hết hạn, server vẫn trả HTTP 200 với danh sách rỗng nhưng cấp một
+`JSESSIONID` khác; ứng dụng dựa vào đó để yêu cầu đăng nhập lại.
+
 ## Chạy ứng dụng trên Windows
 
 1. Cài Flutter SDK và thêm thư mục `flutter\bin` vào biến môi trường `PATH`.
@@ -35,6 +40,11 @@ flutter run -d chrome --web-port=5000 --dart-define=BASE_URL=https://xmyworkspac
 ```
 
 Để đăng nhập được trên Web, máy chủ API cần cho phép CORS cho địa chỉ ứng dụng.
+
+**Giới hạn:** bản Web chỉ tải được danh sách site khi chạy cùng origin với
+`BASE_URL`. Khi chạy ở `localhost`, trình duyệt không gửi cookie phiên và máy chủ
+hiện chưa trả `Access-Control-Allow-Credentials: true`, nên ứng dụng hiển thị
+thông báo lỗi. Hãy dùng Windows, Android hoặc iOS để kiểm tra chức năng này.
 
 ## Kiểm tra chức năng đăng nhập
 
@@ -70,4 +80,8 @@ flutter analyze
 
 - `lib\main.dart`: giao diện Login/Home và điều hướng sau đăng nhập.
 - `lib\auth_service.dart`: gọi API, gửi `_username`/`_password` và xử lý lỗi.
-- `test\widget_test.dart`: kiểm tra đăng nhập, mã phiên, Logout và thông tin sai.
+- `lib\api_config.dart`: đọc `BASE_URL` và tạo URL API.
+- `lib\site_service.dart`: tải danh sách site bằng cookie phiên và xử lý lỗi.
+- `lib\site.dart`: model và parser kiểm tra cấu trúc JSON của site.
+- `test\widget_test.dart`: kiểm tra đăng nhập, danh sách site và Logout.
+- `test\site_service_test.dart`: kiểm tra parser, cookie và lỗi tải site.

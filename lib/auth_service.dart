@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'api_config.dart';
+
 class AuthException implements Exception {
   const AuthException(this.message);
 
@@ -15,28 +17,9 @@ class AuthException implements Exception {
 class AuthService {
   AuthService({http.Client? client, String? baseUrl})
     : _client = client ?? http.Client(),
-      _sessionUri = _createSessionUri(baseUrl ?? _configuredBaseUrl);
+      _sessionUri = createApiUri('/direct/session', baseUrl: baseUrl);
 
-  static const _configuredBaseUrl = String.fromEnvironment(
-    'BASE_URL',
-    defaultValue: 'https://xmyworkspace.com',
-  );
   static const _requestTimeout = Duration(seconds: 15);
-
-  static Uri _createSessionUri(String baseUrl) {
-    final uri = Uri.parse(baseUrl);
-    if ((uri.scheme != 'http' && uri.scheme != 'https') ||
-        uri.host.isEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment) {
-      throw ArgumentError.value(
-        baseUrl,
-        'baseUrl',
-        'Must be an HTTP(S) base URL without a query or fragment.',
-      );
-    }
-    return uri.replace(path: '/direct/session');
-  }
 
   final http.Client _client;
   final Uri _sessionUri;
