@@ -55,6 +55,9 @@ flutter run -d chrome --web-port=5000 --dart-define=BASE_URL=https://xmyworkspac
 - **Windows:** cần Visual Studio/Visual Studio Build Tools có workload Desktop
   development with C++.
 
+Để đóng gói APK/AAB cho Android hoặc IPA cho iPhone, xem
+[hướng dẫn triển khai Mobile](./MOBILE_DEPLOYMENT.md).
+
 Các lệnh kiểm tra hữu ích:
 
 ```powershell
