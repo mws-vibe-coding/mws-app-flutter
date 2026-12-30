@@ -49,7 +49,7 @@ class AuthService {
           .post(
             _sessionUri,
             headers: const {
-              'Accept': 'text/plain',
+              'Accept': '*/*',
               'Content-Type': 'application/x-www-form-urlencoded',
             },
             body: {'_username': username, '_password': password},
