@@ -93,8 +93,8 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final _usernameController = TextEditingController(text: 'demo');
-  final _passwordController = TextEditingController(text: 'demo');
+  final _usernameController = TextEditingController();
+  final _passwordController = TextEditingController();
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -273,15 +273,6 @@ class _LoginPageState extends State<LoginPage> {
                                         ),
                                 ),
                               ),
-                              const SizedBox(height: 18),
-                              const Text(
-                                'Tài khoản trải nghiệm: demo / demo',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Color(0xFF667085),
-                                  fontSize: 13,
-                                ),
-                              ),
                             ],
                           ),
                         ),
@@ -312,9 +303,6 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isSimulatedSession =
-        sessionCode == AuthService.debugSimulatedSessionCode;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Home'),
@@ -375,13 +363,6 @@ class HomePage extends StatelessWidget {
             'Mở một phòng ban để xem các công cụ.',
             style: TextStyle(color: Color(0xFF667085)),
           ),
-          if (isSimulatedSession) ...[
-            const SizedBox(height: 16),
-            const Text(
-              'Dữ liệu hiển thị là dữ liệu giả lập.',
-              style: TextStyle(color: Color(0xFF667085)),
-            ),
-          ],
           const SizedBox(height: 20),
           for (final department in _departments) ...[
             Card(

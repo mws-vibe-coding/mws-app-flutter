@@ -13,16 +13,33 @@ class AuthException implements Exception {
 }
 
 class AuthService {
-  AuthService({http.Client? client}) : _client = client ?? http.Client();
+  AuthService({http.Client? client, String? baseUrl})
+    : _client = client ?? http.Client(),
+      _sessionUri = _createSessionUri(baseUrl ?? _configuredBaseUrl);
 
-  static const debugSimulatedSessionCode = 'debug-simulated-session';
-
-  static final Uri _sessionUri = Uri.https(
-    'xmyworkspace.com',
-    '/direct/session',
+  static const _configuredBaseUrl = String.fromEnvironment(
+    'BASE_URL',
+    defaultValue: 'https://xmyworkspace.com',
   );
+  static const _requestTimeout = Duration(seconds: 15);
+
+  static Uri _createSessionUri(String baseUrl) {
+    final uri = Uri.parse(baseUrl);
+    if ((uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      throw ArgumentError.value(
+        baseUrl,
+        'baseUrl',
+        'Must be an HTTP(S) base URL without a query or fragment.',
+      );
+    }
+    return uri.replace(path: '/direct/session');
+  }
 
   final http.Client _client;
+  final Uri _sessionUri;
 
   Future<String> signIn(String username, String password) async {
     late final http.Response response;
@@ -31,23 +48,18 @@ class AuthService {
       response = await _client
           .post(
             _sessionUri,
-            headers: const {'Accept': 'text/plain'},
+            headers: const {
+              'Accept': 'text/plain',
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
             body: {'_username': username, '_password': password},
           )
-          .timeout(const Duration(seconds: 20));
-    } on TimeoutException catch (error, stackTrace) {
-      if (kDebugMode) {
-        _logDebugOfflineSignIn(error, stackTrace);
-        return debugSimulatedSessionCode;
-      }
+          .timeout(_requestTimeout);
+    } on TimeoutException {
       throw const AuthException(
         'Kết nối quá thời gian chờ. Vui lòng kiểm tra Internet và thử lại.',
       );
-    } on http.ClientException catch (error, stackTrace) {
-      if (kDebugMode) {
-        _logDebugOfflineSignIn(error, stackTrace);
-        return debugSimulatedSessionCode;
-      }
+    } on http.ClientException {
       if (kIsWeb) {
         throw const AuthException(
           'Trình duyệt không thể truy cập API. Hãy kiểm tra kết nối; máy chủ '
@@ -66,45 +78,24 @@ class AuthService {
       );
     }
 
-    if (response.statusCode >= 200 && response.statusCode < 300) {
+    if (response.statusCode == 201) {
       final sessionCode = response.body.trim();
-      if (sessionCode.isNotEmpty) {
+      if (sessionCode.length == 36) {
         return sessionCode;
       }
-      if (kDebugMode) {
-        return _simulateDebugSignIn('API returned an empty session code');
-      }
-      throw const AuthException('Máy chủ không trả về mã đăng nhập.');
-    }
-
-    if (kDebugMode) {
-      return _simulateDebugSignIn('API returned HTTP ${response.statusCode}');
+      throw const AuthException(
+        'Máy chủ trả về mã đăng nhập không hợp lệ. Vui lòng thử lại sau.',
+      );
     }
 
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw const AuthException(
-        'Username hoặc Password không đúng. Hãy thử tài khoản demo/demo.',
+        'Username hoặc Password không đúng. Vui lòng kiểm tra lại.',
       );
     }
 
     throw AuthException(
       'Đăng nhập thất bại (HTTP ${response.statusCode}). Vui lòng thử lại sau.',
-    );
-  }
-
-  String _simulateDebugSignIn(String reason) {
-    debugPrint('[AuthService] $reason; using a debug-only simulated session.');
-    return debugSimulatedSessionCode;
-  }
-
-  void _logDebugOfflineSignIn(Object error, StackTrace stackTrace) {
-    debugPrint(
-      '[AuthService] Sign-in request failed; using a debug-only offline '
-      'session: $error',
-    );
-    debugPrintStack(
-      stackTrace: stackTrace,
-      label: '[AuthService] Request error stack trace',
     );
   }
 

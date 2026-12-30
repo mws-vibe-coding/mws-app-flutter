@@ -10,18 +10,25 @@ import 'package:mws_app/main.dart';
 
 void main() {
   testWidgets(
-    'signs in, shows mock departments and tools, and logs out from the user menu',
+    'signs in, shows departments and tools, and logs out from the user menu',
     (tester) async {
       final client = MockClient((request) async {
         expect(request.method, 'POST');
         expect(
           request.url.toString(),
-          'https://xmyworkspace.com/direct/session',
+          'https://auth.example.test/direct/session',
+        );
+        expect(
+          request.headers['Content-Type'],
+          'application/x-www-form-urlencoded',
         );
         expect(request.bodyFields, {'_username': 'demo', '_password': 'demo'});
-        return http.Response('demo-session-code', 201);
+        return http.Response('123e4567-e89b-12d3-a456-426614174000', 201);
       });
-      final authService = AuthService(client: client);
+      final authService = AuthService(
+        client: client,
+        baseUrl: 'https://auth.example.test',
+      );
       await tester.pumpWidget(MyApp(authService: authService));
 
       expect(
@@ -29,16 +36,18 @@ void main() {
             .widget<TextFormField>(find.byType(TextFormField).first)
             .controller
             ?.text,
-        'demo',
+        isEmpty,
       );
       expect(
         tester
             .widget<TextFormField>(find.byType(TextFormField).last)
             .controller
             ?.text,
-        'demo',
+        isEmpty,
       );
 
+      await tester.enterText(find.byType(TextFormField).first, 'demo');
+      await tester.enterText(find.byType(TextFormField).last, 'demo');
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
 
@@ -64,7 +73,7 @@ void main() {
   );
 
   testWidgets(
-    'opens Home with the entered username when the backend rejects login',
+    'shows an error and remains on Login when the backend rejects login',
     (tester) async {
       final authService = AuthService(
         client: MockClient(
@@ -74,20 +83,21 @@ void main() {
       await tester.pumpWidget(MyApp(authService: authService));
 
       await tester.enterText(find.byType(TextFormField).first, 'alice');
+      await tester.enterText(find.byType(TextFormField).last, 'wrong-password');
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Danh sách Phòng ban'), findsOneWidget);
-      expect(find.text('Dữ liệu hiển thị là dữ liệu giả lập.'), findsOneWidget);
+      expect(find.text('Sign in'), findsOneWidget);
       expect(
-        find.descendant(of: find.byType(AppBar), matching: find.text('alice')),
+        find.text('Username hoặc Password không đúng. Vui lòng kiểm tra lại.'),
         findsOneWidget,
       );
+      expect(find.text('Danh sách Phòng ban'), findsNothing);
     },
   );
 
   testWidgets(
-    'opens Home with a simulated session when the server is offline',
+    'shows a connection error and remains on Login when the server is offline',
     (tester) async {
       final authService = AuthService(
         client: MockClient(
@@ -96,22 +106,48 @@ void main() {
       );
       await tester.pumpWidget(MyApp(authService: authService));
 
+      await tester.enterText(find.byType(TextFormField).first, 'demo');
+      await tester.enterText(find.byType(TextFormField).last, 'demo');
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Danh sách Phòng ban'), findsOneWidget);
-      expect(find.text('Dữ liệu hiển thị là dữ liệu giả lập.'), findsOneWidget);
+      expect(find.text('Sign in'), findsOneWidget);
+      expect(
+        find.text(
+          'Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet và thử lại.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Danh sách Phòng ban'), findsNothing);
     },
   );
 
-  test('uses the debug offline session after a request timeout', () async {
+  test('reports a request timeout instead of simulating a session', () async {
     final authService = AuthService(
       client: MockClient((_) async => throw TimeoutException('Timed out')),
     );
     addTearDown(authService.close);
 
-    final sessionCode = await authService.signIn('demo', 'demo');
+    await expectLater(
+      authService.signIn('demo', 'demo'),
+      throwsA(isA<AuthException>()),
+    );
+  });
 
-    expect(sessionCode, AuthService.debugSimulatedSessionCode);
+  test('accepts only HTTP 201 with a 36-character session code', () async {
+    for (final response in [
+      http.Response('123e4567-e89b-12d3-a456-426614174000', 200),
+      http.Response('invalid-session-code', 201),
+    ]) {
+      final authService = AuthService(
+        client: MockClient((_) async => response),
+      );
+      addTearDown(authService.close);
+
+      await expectLater(
+        authService.signIn('demo', 'demo'),
+        throwsA(isA<AuthException>()),
+      );
+    }
   });
 }

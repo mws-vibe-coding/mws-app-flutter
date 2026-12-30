@@ -1,8 +1,11 @@
 # Ứng dụng đăng nhập Flutter
 
 Ứng dụng mẫu gồm màn hình đăng nhập và màn hình Home, sử dụng API
-`https://xmyworkspace.com/direct/session`. Tài khoản trải nghiệm là `demo` /
-`demo`; thông tin này đã được điền sẵn trong form.
+`POST {BASE_URL}/direct/session` với dữ liệu
+`application/x-www-form-urlencoded` (`_username`, `_password`). Mặc định,
+`BASE_URL` là `https://xmyworkspace.com`; có thể ghi đè bằng build define.
+Chỉ response HTTP 201 có mã phiên dài 36 ký tự mới được coi là đăng nhập thành
+công. Response HTTP 403 được hiển thị như lỗi thông tin đăng nhập.
 
 ## Chạy ứng dụng trên Windows
 
@@ -17,30 +20,30 @@
 4. Chạy ứng dụng:
 
    ```powershell
-   flutter run -d windows
+   flutter run -d windows --dart-define=BASE_URL=https://xmyworkspace.com
    ```
+
+   Thay URL trên bằng địa chỉ backend của môi trường cần kết nối. Nếu không
+   truyền `BASE_URL`, ứng dụng sử dụng địa chỉ mặc định ở trên.
 
 ## Chạy ứng dụng trên trình duyệt
 
 Tại thư mục dự án, chạy:
 
 ```powershell
-flutter run -d chrome --web-port=5000
+flutter run -d chrome --web-port=5000 --dart-define=BASE_URL=https://xmyworkspace.com
 ```
 
-Màn hình Web vẫn chạy bình thường, nhưng API hiện chưa bật CORS (đã kiểm tra
-phản hồi máy chủ). Vì vậy trình duyệt sẽ chặn yêu cầu đăng nhập. Để đăng nhập
-được trên Web, máy chủ API cần cho phép CORS cho địa chỉ ứng dụng; Android và
-Windows không bị giới hạn CORS của trình duyệt.
+Để đăng nhập được trên Web, máy chủ API cần cho phép CORS cho địa chỉ ứng dụng.
 
 ## Kiểm tra chức năng đăng nhập
 
-1. Để nguyên `demo` trong cả hai ô Username và Password.
+1. Nhập username và password hợp lệ trên backend.
 2. Nhấn **Sign in** và chờ ứng dụng kết nối Internet, xác thực với API.
-3. Khi đăng nhập thành công, màn hình Home hiển thị thông báo và mã phiên API
-   trả về.
+3. Khi backend trả HTTP 201 cùng mã phiên dài 36 ký tự, màn hình Home xuất hiện.
 4. Nhấn **Logout** để quay lại màn hình đăng nhập.
-5. Có thể nhập mật khẩu sai để kiểm tra thông báo lỗi.
+5. Nhập sai thông tin để kiểm tra thông báo lỗi; lỗi kết nối và timeout cũng
+   được hiển thị trên màn hình đăng nhập.
 
 ## Android, iPhone và macOS
 
